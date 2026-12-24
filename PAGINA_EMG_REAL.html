@@ -1,0 +1,682 @@
+<!DOCTYPE html><html lang="es"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>EMG REAL // UCI</title>
+<style>
+:root{
+  --bg:#060810;--panel:#0c1020;--border:#1a2040;
+  --cyan:#00ffe0;--green:#00ff96;--red:#ff3c50;
+  --yellow:#ffc800;--blue:#1e64ff;--dim:#304060;
+  --text:#d0d8f0;
+  --glow-c:0 0 10px #00ffe066;--glow-g:0 0 10px #00ff9666;
+  --glow-r:0 0 10px #ff3c5066;--glow-y:0 0 10px #ffc80066;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'Courier New',monospace;min-height:100vh;overflow-x:hidden;user-select:none;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,255,224,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,255,224,0.03) 1px,transparent 1px);background-size:32px 32px;pointer-events:none;z-index:0;}
+.header{position:relative;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--border);background:rgba(12,16,32,0.95);}
+.header-title{font-size:clamp(14px,3vw,20px);font-weight:bold;letter-spacing:6px;color:var(--cyan);text-shadow:var(--glow-c);}
+.header-sub{font-size:9px;color:var(--dim);letter-spacing:3px;margin-top:2px;}
+.back-link{color:var(--dim);text-decoration:none;font-size:10px;letter-spacing:2px;border:1px solid var(--border);padding:6px 12px;border-radius:4px;transition:all 0.2s;}
+.back-link:hover{color:var(--cyan);border-color:var(--cyan);}
+.flow-bar{position:relative;z-index:10;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 20px;background:rgba(8,12,24,0.9);border-bottom:1px solid var(--border);font-size:10px;letter-spacing:1px;flex-wrap:wrap;}
+.flow-item{color:var(--dim);transition:color 0.3s,text-shadow 0.3s;}
+.flow-item.active{color:var(--cyan);text-shadow:var(--glow-c);}
+.flow-arrow{color:#1a2840;}
+.main{position:relative;z-index:10;display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;padding:12px 16px;max-width:1400px;margin:0 auto;}
+@media(max-width:900px){.main{grid-template-columns:1fr 1fr;}}
+@media(max-width:600px){.main{grid-template-columns:1fr;}}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;overflow:hidden;position:relative;}
+.panel::before{content:'';position:absolute;top:-1px;left:15%;right:15%;height:1px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);opacity:0.5;}
+.panel-header{padding:10px 14px 6px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);}
+.panel-title{font-size:10px;letter-spacing:3px;color:var(--cyan);font-weight:bold;}
+.panel-sub{font-size:8px;color:var(--dim);letter-spacing:1px;}
+.panel-body{padding:12px;}
+
+/* ── PALANCAS TOGGLE ── */
+.levers-row{display:flex;gap:20px;justify-content:center;padding:12px 8px;}
+.lever-wrap{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1;max-width:140px;}
+.lever-name{font-size:9px;letter-spacing:2px;font-weight:bold;}
+.lever-name.L{color:var(--cyan);}
+.lever-name.R{color:var(--green);}
+.lever-slot{width:32px;height:100px;background:#050810;border-radius:16px;border:2px solid var(--border);position:relative;cursor:pointer;overflow:visible;}
+.lever-slot.L{border-color:rgba(0,255,224,0.3);}
+.lever-slot.R{border-color:rgba(0,255,150,0.3);}
+.lever-slot.L.active{border-color:var(--cyan);box-shadow:0 0 14px rgba(0,255,224,0.45);}
+.lever-slot.R.active{border-color:var(--green);box-shadow:0 0 14px rgba(0,255,150,0.45);}
+.lever-track-line{position:absolute;left:50%;width:2px;transform:translateX(-50%);background:var(--border);border-radius:1px;top:14px;bottom:14px;transition:background 0.25s;}
+.lever-track-line.L.active{background:var(--cyan);}
+.lever-track-line.R.active{background:var(--green);}
+.lever-handle{width:28px;height:28px;border-radius:50%;position:absolute;left:50%;transform:translateX(-50%);cursor:pointer;transition:top 0.25s ease,box-shadow 0.25s;z-index:2;}
+.lever-handle.L{background:radial-gradient(circle at 40% 35%,#00ffe0,#008870);}
+.lever-handle.R{background:radial-gradient(circle at 40% 35%,#00ff96,#008850);}
+.lever-handle.L.active{box-shadow:0 0 18px rgba(0,255,224,0.9);}
+.lever-handle.R.active{box-shadow:0 0 18px rgba(0,255,150,0.9);}
+.lever-status{font-size:9px;font-weight:bold;letter-spacing:2px;}
+.lever-status.L{color:var(--cyan);}
+.lever-status.R{color:var(--green);}
+.lever-val{font-size:10px;font-weight:bold;letter-spacing:1px;}
+.lever-val.L{color:var(--cyan);}
+.lever-val.R{color:var(--green);}
+.lever-hint{font-size:8px;color:var(--dim);letter-spacing:1px;text-align:center;}
+.lever-bar-wrap{width:80px;height:5px;background:#0a0f1e;border-radius:3px;border:1px solid var(--border);}
+.lever-bar{height:100%;border-radius:3px;width:0%;transition:width 0.08s;}
+.lever-bar.L{background:var(--cyan);}
+.lever-bar.R{background:var(--green);}
+
+.emg-canvas{width:100%;height:75px;display:block;background:#050810;border-radius:4px;}
+.nn-canvas{width:100%;height:220px;display:block;}
+.decision-box{text-align:center;padding:12px;}
+.decision-label{font-size:9px;letter-spacing:3px;color:var(--dim);margin-bottom:6px;}
+.decision-value{font-size:clamp(16px,3.5vw,26px);font-weight:bold;letter-spacing:4px;margin-bottom:10px;min-height:34px;transition:color 0.3s;}
+.decision-bars{display:flex;flex-direction:column;gap:5px;}
+.dbar-row{display:flex;align-items:center;gap:8px;font-size:9px;}
+.dbar-name{width:56px;letter-spacing:1px;}
+.dbar-track{flex:1;height:8px;background:#0a0f1e;border-radius:4px;border:1px solid var(--border);}
+.dbar-fill{height:100%;border-radius:4px;width:0%;transition:width 0.25s;}
+.dbar-val{width:34px;text-align:right;color:var(--dim);}
+.robot-canvas{width:100%;height:180px;display:block;}
+.robot-state{text-align:center;font-size:10px;letter-spacing:3px;padding:6px;border-top:1px solid var(--border);transition:color 0.3s;}
+.span2{grid-column:span 2;}
+@media(max-width:600px){.span2{grid-column:span 1;}}
+.ping-badge{font-size:8px;padding:2px 8px;border-radius:3px;background:rgba(0,255,224,0.08);color:var(--cyan);border:1px solid rgba(0,255,224,0.2);}
+.sig-legend{display:flex;justify-content:space-between;font-size:8px;color:var(--dim);margin-top:3px;letter-spacing:1px;}
+.scanner-container{display:flex;justify-content:center;align-items:center;height:120px;position:relative;}
+.bicep-container{display:flex;justify-content:space-around;align-items:center;height:120px;padding:10px;}
+</style></head><body>
+
+<div class="header">
+  <div>
+    <div class="header-title">EMG REAL // UCI</div>
+    <div class="header-sub">SEÑAL FÍSICA → FILTRO/GAIN → 9-PERCEP → WTA → RED/CARRITO</div>
+  </div>
+  <a class="back-link" href="/">← CONTROL</a>
+</div>
+
+<div class="flow-bar">
+  <span class="flow-item" id="fi0">⚡ EMG REAL</span><span class="flow-arrow">→</span>
+  <span class="flow-item" id="fi1">∿ RECTIF</span><span class="flow-arrow">→</span>
+  <span class="flow-item" id="fi2">◈ AMPLIF+FIL</span><span class="flow-arrow">→</span>
+  <span class="flow-item" id="fi3">○×9 PERCEP</span><span class="flow-arrow">→</span>
+  <span class="flow-item" id="fi4">Σ ACUM</span><span class="flow-arrow">→</span>
+  <span class="flow-item" id="fi5">⚔ WTA</span><span class="flow-arrow">→</span>
+  <span class="flow-item" id="fi6">🤖 CARRITO</span>
+</div>
+
+<div class="main">
+
+  <!-- INFO PANEL -->
+  <div class="panel span2">
+    <div class="panel-header">
+      <span class="panel-title">INFO DEL DATASET</span>
+      <span class="panel-sub">UCI Physical Action Data Set</span>
+    </div>
+    <div class="panel-body" style="font-size:11px; color:var(--text); line-height:1.6;">
+      <strong>Dataset:</strong> <span style="color:var(--cyan)">EMG Physical Action Data Set (UCI)</span> <br>
+      <strong>Sujeto:</strong> Subject 1 | <strong>Acción:</strong> Pulling (Agresivo) | <strong>Muestras:</strong> 1074 <br>
+      <span style="color:var(--dim)"><em>Descripción:</em> Señales EMG reales durante la acción física de "Tirar". 
+      Se ha implementado un <strong>Amplificador Dínámico (P90)</strong> y un detector de envolvente (Fast Attack, Slow Release) 
+      para solucionar el problema de amplitud baja (Normalización), permitiendo activar la Red Neuronal y detectar empates eficazmente.</span>
+    </div>
+  </div>
+
+  <!-- BICEP ANIMATION PANEL -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">MÚSCULOS</span>
+      <span class="panel-sub">actividad bicep</span>
+    </div>
+    <div class="panel-body bicep-container">
+      <div style="text-align:center;">
+        <svg width="60" height="90" viewBox="0 0 100 150">
+          <ellipse cx="50" cy="75" rx="20" ry="50" fill="var(--cyan)" opacity="0.3" id="bicepL_base" />
+          <ellipse cx="50" cy="75" rx="15" ry="40" fill="var(--cyan)" opacity="0.9" id="bicepL" style="transform-origin: 50% 50%; transition: transform 0.05s linear;" />
+        </svg>
+        <div style="font-size:8px; color:var(--cyan); margin-top:2px; font-weight:bold; letter-spacing:1px;">BICEP IZQ</div>
+      </div>
+      <div style="text-align:center;">
+        <svg width="60" height="90" viewBox="0 0 100 150">
+          <ellipse cx="50" cy="75" rx="20" ry="50" fill="var(--green)" opacity="0.3" id="bicepR_base" />
+          <ellipse cx="50" cy="75" rx="15" ry="40" fill="var(--green)" opacity="0.9" id="bicepR" style="transform-origin: 50% 50%; transition: transform 0.05s linear;" />
+        </svg>
+        <div style="font-size:8px; color:var(--green); margin-top:2px; font-weight:bold; letter-spacing:1px;">BICEP DER</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL 1: EMG + PALANCAS -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">EMG INPUT (REAL)</span>
+      <span class="panel-sub">señal uci ds</span>
+    </div>
+    <div class="panel-body" style="padding:8px;">
+      <div class="levers-row">
+        <div class="lever-wrap">
+          <div class="lever-name L">BRAZO IZQ</div>
+          <div class="lever-slot L" id="slotL">
+            <div class="lever-track-line L" id="trackL"></div>
+            <div class="lever-handle L" id="handleL"></div>
+          </div>
+          <div class="lever-status L" id="statusL">OFF</div>
+          <div class="lever-bar-wrap"><div class="lever-bar L" id="barL"></div></div>
+          <div class="lever-val L" id="valL">0.00</div>
+          <div class="lever-hint">click = restart</div>
+        </div>
+        <div class="lever-wrap">
+          <div class="lever-name R">BRAZO DER</div>
+          <div class="lever-slot R" id="slotR">
+            <div class="lever-track-line R" id="trackR"></div>
+            <div class="lever-handle R" id="handleR"></div>
+          </div>
+          <div class="lever-status R" id="statusR">OFF</div>
+          <div class="lever-bar-wrap"><div class="lever-bar R" id="barR"></div></div>
+          <div class="lever-val R" id="valR">0.00</div>
+          <div class="lever-hint">click = restart</div>
+        </div>
+      </div>
+      <canvas class="emg-canvas" id="canvasRaw" height="75"></canvas>
+      <div class="sig-legend"><span style="color:var(--cyan)">— IZQ raw</span><span>SEÑAL REAL</span><span style="color:var(--green)">— DER raw</span></div>
+    </div>
+  </div>
+
+  <!-- PANEL 2: SEÑAL PROCESADA -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">SEÑAL PROCESADA</span>
+      <span class="panel-sub">rectif + amplif + env</span>
+    </div>
+    <div class="panel-body" style="padding:8px;">
+      <canvas class="emg-canvas" id="canvasRect" height="75"></canvas>
+      <div class="sig-legend"><span style="color:var(--cyan)">— IZQ</span><span>ABSOLUTO (RECTIF)</span><span style="color:var(--green)">— DER</span></div>
+      <canvas class="emg-canvas" id="canvasFilt" height="75" style="margin-top:6px;"></canvas>
+      <div class="sig-legend"><span style="color:var(--cyan)">— IZQ</span><span>ENFOQUE P90 + ENV</span><span style="color:var(--green)">— DER</span></div>
+    </div>
+  </div>
+
+  <!-- SURPRISE PANEL -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">NEURAL SCANNER</span>
+      <span class="panel-sub">espectro y sinapsis</span>
+    </div>
+    <div class="panel-body scanner-container">
+      <canvas id="scannerCanvas" width="160" height="160" style="display:block; border-radius: 50%; box-shadow: 0 0 20px rgba(0,255,224,0.1) inset;"></canvas>
+      <div style="position:absolute; bottom:5px; font-size:7px; color:var(--dim); letter-spacing:2px;">CYBERNETIC_SCAN_V1</div>
+    </div>
+  </div>
+
+  <!-- PANEL 3: RED NEURONAL -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">RED NEURONAL</span>
+      <span class="panel-sub">9-percep → Σ → WTA</span>
+    </div>
+    <div class="panel-body" style="padding:4px;">
+      <canvas class="nn-canvas" id="canvasNN" height="220"></canvas>
+    </div>
+  </div>
+
+  <!-- PANEL 4: DECISIÓN WTA -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">DECISIÓN WTA</span>
+      <span class="panel-sub">winner-take-all</span>
+    </div>
+    <div class="panel-body">
+      <div class="decision-box">
+        <div class="decision-label">GANADOR</div>
+        <div class="decision-value" id="decisionText" style="color:#304060;">STANDBY</div>
+        <div class="decision-bars">
+          <div class="dbar-row">
+            <span class="dbar-name" style="color:var(--cyan)">Σ IZQ</span>
+            <div class="dbar-track"><div class="dbar-fill" id="dbarL" style="background:var(--cyan);"></div></div>
+            <span class="dbar-val" id="dvalL">0.00</span>
+          </div>
+          <div class="dbar-row">
+            <span class="dbar-name" style="color:var(--green)">Σ DER</span>
+            <div class="dbar-track"><div class="dbar-fill" id="dbarR" style="background:var(--green);"></div></div>
+            <span class="dbar-val" id="dvalR">0.00</span>
+          </div>
+          <div class="dbar-row">
+            <span class="dbar-name" style="color:var(--yellow)">ΔWTA</span>
+            <div class="dbar-track"><div class="dbar-fill" id="dbarD" style="background:var(--yellow);"></div></div>
+            <span class="dbar-val" id="dvalD">0.00</span>
+          </div>
+        </div>
+      </div>
+      <div style="text-align:center;margin-top:8px;">
+        <span class="ping-badge" id="pingBadge">PING -- ms</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL 5: ROBOT -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">ROBOT DIFERENCIAL</span>
+      <span class="panel-sub">vista superior · tiempo real</span>
+    </div>
+    <canvas class="robot-canvas" id="canvasRobot" height="180"></canvas>
+    <div class="robot-state" id="robotState" style="color:var(--dim);">● STANDBY</div>
+  </div>
+
+</div>
+
+<script>
+// ================= DATA =================
+const emgDataL = $$EMG_L$$;
+const emgDataR = $$EMG_R$$;
+const N_SAMPLES = emgDataL.length;
+
+let idxL = 0;
+let idxR = 0;
+
+// ══════════════════════════════════════════════════════
+// MODELO NEURONAL: 9 percepción × 2 brazos → Σ → WTA
+// ══════════════════════════════════════════════════════
+const TAU   = [0.05,0.10,0.15,0.20,0.25,0.30,0.40,0.55,0.70];
+const GAIN  = [2.0, 1.8, 1.6, 1.4, 1.2, 1.0, 0.9, 0.8, 0.7];
+const W_PERCEP = [0.15,0.14,0.13,0.12,0.11,0.10,0.09,0.08,0.07];
+const N_PERCEP = 9;
+const WTA_INHIBICION = 1.5;
+
+let percepL = new Array(N_PERCEP).fill(0);
+let percepR = new Array(N_PERCEP).fill(0);
+let acumL=0, acumR=0, wtaL=0, wtaR=0;
+
+function activacionPercep(x,tau,gain){
+  if(x<=tau) return 0;
+  return Math.min(1,(x-tau)*gain);
+}
+function calcAcumulativa(arr){
+  let s=0;
+  for(let i=0;i<N_PERCEP;i++) s+=arr[i]*W_PERCEP[i];
+  return 1/(1+Math.exp(-8*(s-0.3)));
+}
+function forwardRed(fL,fR){
+  for(let i=0;i<N_PERCEP;i++){
+    percepL[i]=activacionPercep(fL,TAU[i],GAIN[i]);
+    percepR[i]=activacionPercep(fR,TAU[i],GAIN[i]);
+  }
+  acumL=calcAcumulativa(percepL);
+  acumR=calcAcumulativa(percepR);
+  wtaL=Math.max(0, acumL - WTA_INHIBICION*acumR);
+  wtaR=Math.max(0, acumR - WTA_INHIBICION*acumL);
+}
+
+// ══════════════════════════════════════════════════════
+// ESTADO EMG REAL Y PROCESAMIENTO
+// ══════════════════════════════════════════════════════
+let activeL=false, activeR=false;
+const BUF=80;
+let rawLB=new Array(BUF).fill(0), rawRB=new Array(BUF).fill(0);
+let rectLB=new Array(BUF).fill(0),rectRB=new Array(BUF).fill(0);
+let filtLB=new Array(BUF).fill(0),filtRB=new Array(BUF).fill(0);
+let filtPL=0, filtPR=0;
+
+// NUEVO: Parámetros del Filtro Detector de Envolvente y Ganancia
+const GAIN_EMG = 2.5; // Amplificar la señal pequeña para aprovechar la red neuronal a full
+const ALPHA_ATTACK = 0.35; // Rápida subida a los picos
+const ALPHA_RELEASE = 0.04; // Lenta bajada (envolvente suave)
+
+// ══════════════════════════════════════════════════════
+// PALANCAS TOGGLE (switch)
+// ══════════════════════════════════════════════════════
+function setupLever(slotId, handleId, trackId, statusId, side){
+  const slot   = document.getElementById(slotId);
+  const handle = document.getElementById(handleId);
+  const track  = document.getElementById(trackId);
+  const status = document.getElementById(statusId);
+
+  const MAX_TOP = 72; // abajo = OFF
+  const MIN_TOP = 0;  // arriba = ON
+  let isOn = false;
+
+  function setOn(on){
+    isOn = on;
+    handle.style.transition = 'top 0.25s ease, box-shadow 0.25s';
+    handle.style.top = on ? MIN_TOP + 'px' : MAX_TOP + 'px';
+    slot.classList.toggle('active', on);
+    track.classList.toggle('active', on);
+    handle.classList.toggle('active', on);
+    status.textContent = on ? 'ON' : 'OFF';
+    if(side==='L'){ 
+      activeL=on; 
+      if(!on) idxL = 0; // REINICIAR AL APAGAR COMO SE PIDIÓ
+    }
+    else { 
+      activeR=on; 
+      if(!on) idxR = 0; // REINICIAR AL APAGAR COMO SE PIDIÓ 
+    }
+  }
+
+  // Toggle con click o touch
+  function toggle(e){ e.preventDefault(); e.stopPropagation(); setOn(!isOn); }
+
+  slot.addEventListener('click',   toggle);
+  handle.addEventListener('click', toggle);
+  slot.addEventListener('touchend',   toggle, {passive:false});
+  handle.addEventListener('touchend', toggle, {passive:false});
+
+  // Inicializar abajo (OFF)
+  handle.style.top = MAX_TOP + 'px';
+}
+
+setupLever('slotL','handleL','trackL','statusL','L');
+setupLever('slotR','handleR','trackR','statusR','R');
+
+// ══════════════════════════════════════════════════════
+// CANVASES & ANIMACIONES
+// ══════════════════════════════════════════════════════
+const cvRaw  =document.getElementById('canvasRaw');
+const cvRect =document.getElementById('canvasRect');
+const cvFilt =document.getElementById('canvasFilt');
+const cvNN   =document.getElementById('canvasNN');
+const cvRobot=document.getElementById('canvasRobot');
+const cvScan =document.getElementById('scannerCanvas');
+
+function resizeAll(){
+  [cvRaw,cvRect,cvFilt].forEach(c=>{c.width=c.offsetWidth;});
+  cvNN.width=cvNN.offsetWidth; cvRobot.width=cvRobot.offsetWidth;
+}
+resizeAll(); window.addEventListener('resize',resizeAll);
+
+function drawSig(canvas,dL,dR,cL,cR){
+  const ctx=canvas.getContext('2d');
+  const w=canvas.width,h=canvas.height;
+  ctx.fillStyle='#050810'; ctx.fillRect(0,0,w,h);
+  ctx.strokeStyle='rgba(20,40,70,0.7)'; ctx.lineWidth=1;
+  for(let i=1;i<4;i++){ctx.beginPath();ctx.moveTo(0,h*i/4);ctx.lineTo(w,h*i/4);ctx.stroke();}
+  drawLine(ctx,dL,w,h,cL); drawLine(ctx,dR,w,h,cR);
+}
+function drawLine(ctx,data,w,h,color){
+  ctx.beginPath(); ctx.strokeStyle=color; ctx.lineWidth=1.5;
+  const s=w/(data.length-1);
+  data.forEach((v,i)=>{const x=i*s,y=h-v*h*0.88-h*0.04; i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);});
+  ctx.stroke();
+}
+
+function drawScanner(){
+  const ctx = cvScan.getContext('2d');
+  const w = cvScan.width, h=cvScan.height, cx=w/2, cy=h/2;
+  ctx.fillStyle = 'rgba(6, 8, 16, 0.4)';
+  ctx.fillRect(0,0,w,h);
+  
+  // Anillos estáticos
+  ctx.strokeStyle='rgba(30,40,70,0.5)'; ctx.lineWidth=1;
+  [20, 40, 60].forEach(r => { ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.stroke(); });
+  
+  // Elementos activos basados en EMG
+  const rL = 20 + filtPL * 30;
+  const rR = 20 + filtPR * 30;
+  
+  ctx.strokeStyle='rgba(0,255,224,0.6)'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(cx,cy,rL,Math.PI,Math.PI*2); ctx.stroke();
+  
+  ctx.strokeStyle='rgba(0,255,150,0.6)';
+  ctx.beginPath(); ctx.arc(cx,cy,rR,0,Math.PI); ctx.stroke();
+  
+  // Centro
+  if (robotState === 'forward') {
+    ctx.fillStyle = `rgba(255, 200, 0, ${0.4 + Math.random()*0.5})`;
+    ctx.beginPath(); ctx.arc(cx,cy, 10 + Math.random()*5, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle='rgba(255,200,0,0.8)';
+    ctx.strokeRect(cx-20,cy-20,40,40); // Target lock
+  } else if(filtPL > 0 || filtPR > 0) {
+    ctx.fillStyle = `rgba(0, 255, 255, ${0.2 + (filtPL+filtPR)*0.2})`;
+    ctx.beginPath(); ctx.arc(cx,cy, 8, 0, Math.PI*2); ctx.fill();
+  }
+}
+
+// ── Red Neuronal Visual ── (mismo de la plantilla original con color ajustado)
+function drawNN(){
+  const ctx=cvNN.getContext('2d');
+  const w=cvNN.width,h=cvNN.height;
+  ctx.fillStyle='#080d18'; ctx.fillRect(0,0,w,h);
+  const xP=w*0.18, xA=w*0.58, xW=w*0.88;
+  const topG=(i)=>h*0.08+i*(h*0.42/9);
+  const botG=(i)=>h*0.52+i*(h*0.42/9);
+  const yAL=h*0.25, yAR=h*0.72;
+  const rP=Math.min(9,w/28), rA=Math.min(16,w/18), rW=Math.min(14,w/20);
+
+  for(let i=0;i<N_PERCEP;i++){
+    const y=topG(i)+rP, s=percepL[i];
+    ctx.beginPath(); ctx.strokeStyle=`rgba(0,255,224,${0.06+s*0.5})`; ctx.lineWidth=0.5+s*2;
+    ctx.moveTo(xP+rP,y); ctx.lineTo(xA,yAL); ctx.stroke();
+  }
+  for(let i=0;i<N_PERCEP;i++){
+    const y=botG(i)+rP, s=percepR[i];
+    ctx.beginPath(); ctx.strokeStyle=`rgba(0,255,150,${0.06+s*0.5})`; ctx.lineWidth=0.5+s*2;
+    ctx.moveTo(xP+rP,y); ctx.lineTo(xA,yAR); ctx.stroke();
+  }
+  if(acumL>0.1||acumR>0.1){
+    ctx.beginPath(); ctx.strokeStyle=`rgba(255,60,80,${0.3+Math.abs(acumL-acumR)*0.5})`;
+    ctx.lineWidth=1.5; ctx.setLineDash([3,3]);
+    ctx.moveTo(xA,yAL); ctx.lineTo(xA,yAR); ctx.stroke(); ctx.setLineDash([]);
+  }
+  [[yAL,yAL,acumL,wtaL,'#00ffe0'],[yAR,yAR,acumR,wtaR,'#00ff96']].forEach(([ya,yw,a,wt,col])=>{
+    const s=Math.max(a,wt), rgb=col==='#00ffe0'?'0,255,224':'0,255,150';
+    ctx.beginPath(); ctx.strokeStyle=`rgba(${rgb},${0.1+s*0.7})`; ctx.lineWidth=1+s*2;
+    ctx.moveTo(xA+rA,ya); ctx.lineTo(xW-rW,yw); ctx.stroke();
+  });
+  for(let i=0;i<N_PERCEP;i++) drawNeuron(ctx,xP,topG(i)+rP,rP,percepL[i],'#00ffe0',`τ${i+1}`);
+  for(let i=0;i<N_PERCEP;i++) drawNeuron(ctx,xP,botG(i)+rP,rP,percepR[i],'#00ff96',`τ${i+1}`);
+  drawNeuron(ctx,xA,yAL,rA,acumL,'#00ffe0','ΣL');
+  drawNeuron(ctx,xA,yAR,rA,acumR,'#00ff96','ΣR');
+  drawNeuron(ctx,xW,yAL,rW,wtaL,wtaL>wtaR?'#ffc800':'#304060','WL');
+  drawNeuron(ctx,xW,yAR,rW,wtaR,wtaR>wtaL?'#ffc800':'#304060','WR');
+  ctx.font='bold 8px Courier New'; ctx.textAlign='center'; ctx.textBaseline='bottom';
+  ctx.fillStyle='#00ffe0'; ctx.fillText('PERCEP',xP,h-2);
+  ctx.fillStyle='#ffc800'; ctx.fillText('Σ ACUM',xA,h-2);
+  ctx.fillStyle='#ff9000'; ctx.fillText('WTA',xW,h-2);
+  ctx.font='8px Courier New'; ctx.textAlign='left';
+  ctx.fillStyle='rgba(0,255,224,0.6)'; ctx.fillText('IZQ ×9',2,topG(4));
+  ctx.fillStyle='rgba(0,255,150,0.6)'; ctx.fillText('DER ×9',2,botG(4));
+}
+
+function drawNeuron(ctx,x,y,r,v,baseColor,label){
+  const rgb=baseColor==='#00ffe0'?'0,255,224':baseColor==='#00ff96'?'0,255,150':baseColor==='#ffc800'?'255,200,0':'48,64,96';
+  const grd=ctx.createRadialGradient(x,y,0,x,y,r*2.2);
+  grd.addColorStop(0,`rgba(${rgb},${0.25*v})`); grd.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=grd; ctx.beginPath(); ctx.arc(x,y,r*2.2,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2);
+  ctx.fillStyle=`rgba(${rgb},${0.15+v*0.85})`; ctx.fill();
+  ctx.strokeStyle=`rgba(${rgb},0.8)`; ctx.lineWidth=1; ctx.stroke();
+  if(r>=9){
+    ctx.fillStyle='rgba(255,255,255,0.9)';
+    ctx.font=`bold ${Math.max(6,r*0.55)}px Courier New`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(v.toFixed(2),x,y);
+  }
+  ctx.fillStyle=`rgba(${rgb},0.6)`;
+  ctx.font=`${Math.max(6,r*0.5)}px Courier New`;
+  ctx.textAlign='center'; ctx.textBaseline='top';
+  ctx.fillText(label,x,y+r+2);
+}
+
+// ── Robot ──
+let robotAngle=0,wheelRot=0,animT=0,robotState='idle';
+
+function drawRobot(){
+  const ctx=cvRobot.getContext('2d');
+  const w=cvRobot.width,h=cvRobot.height;
+  ctx.fillStyle='#0a0f1e'; ctx.fillRect(0,0,w,h);
+  ctx.strokeStyle='rgba(25,40,70,0.5)'; ctx.lineWidth=1;
+  for(let x=0;x<w;x+=28){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}
+  for(let y=0;y<h;y+=28){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+  const cx=w/2,cy=h/2;
+  animT+=0.07;
+  const al=100+80*Math.abs(Math.sin(animT*2));
+  if(robotState==='forward'){
+    ctx.strokeStyle=`rgba(255,200,0,${al/255})`; ctx.lineWidth=3;
+    [-14,0,14].forEach(ox=>{ctx.beginPath();ctx.moveTo(cx+ox,cy-85);ctx.lineTo(cx+ox,cy-58);ctx.stroke();});
+    arrowHead(ctx,cx,cy-85,0,'rgba(255,200,0,0.85)');
+  }else if(robotState==='left'){
+    ctx.strokeStyle=`rgba(0,255,224,${al/255})`; ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(cx,cy,68,Math.PI*0.55,Math.PI*1.1);ctx.stroke();
+    arrowHead(ctx,cx-48,cy-38,-42,'rgba(0,255,224,0.85)');
+  }else if(robotState==='right'){
+    ctx.strokeStyle=`rgba(0,255,150,${al/255})`; ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(cx,cy,68,Math.PI*(-0.1),Math.PI*(-0.55));ctx.stroke();
+    arrowHead(ctx,cx+48,cy-38,42,'rgba(0,255,150,0.85)');
+  }
+  ctx.save(); ctx.translate(cx,cy); ctx.rotate(robotAngle*Math.PI/180);
+  const bw=50,bh=68;
+  ctx.fillStyle='rgba(0,0,0,0.35)'; rrect(ctx,-bw/2+3,-bh/2+3,bw,bh,7); ctx.fill();
+  const g=ctx.createLinearGradient(-bw/2,-bh/2,bw/2,bh/2);
+  g.addColorStop(0,'#304070');g.addColorStop(0.5,'#1e3058');g.addColorStop(1,'#122040');
+  ctx.fillStyle=g; ctx.strokeStyle='rgba(70,110,200,0.8)'; ctx.lineWidth=2;
+  rrect(ctx,-bw/2,-bh/2,bw,bh,7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#00ffe0';
+  ctx.beginPath();ctx.moveTo(0,-bh/2-11);ctx.lineTo(-7,-bh/2+2);ctx.lineTo(7,-bh/2+2);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#243c80'; ctx.strokeStyle='rgba(30,100,255,0.7)'; ctx.lineWidth=1;
+  ctx.beginPath();ctx.arc(0,0,15,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.strokeStyle='rgba(0,255,224,0.5)'; ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(-10,0);ctx.lineTo(10,0);ctx.moveTo(0,-10);ctx.lineTo(0,10);ctx.stroke();
+  wheel(ctx,-bw/2-10,-13,wtaL); wheel(ctx,bw/2-2,-13,wtaR);
+  ctx.restore();
+}
+
+function wheel(ctx,x,y,spd){
+  const c=spd>0.3?'#00cc60':'#2a3c60';
+  ctx.fillStyle=c; rrect(ctx,x,y,12,26,3); ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,0.5)'; ctx.lineWidth=2;
+  for(let i=0;i<3;i++){
+    const ry=y+((i+Math.floor(wheelRot/22))%3)*(26/3)+4;
+    ctx.beginPath();ctx.moveTo(x+2,ry);ctx.lineTo(x+10,ry);ctx.stroke();
+  }
+}
+function arrowHead(ctx,x,y,ang,col){
+  ctx.save();ctx.translate(x,y);ctx.rotate(ang*Math.PI/180);
+  ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(-6,5);ctx.lineTo(6,5);ctx.closePath();ctx.fill();ctx.restore();
+}
+function rrect(ctx,x,y,w,h,r){
+  ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.arcTo(x+w,y,x+w,y+r,r);
+  ctx.lineTo(x+w,y+h-r);ctx.arcTo(x+w,y+h,x+w-r,y+h,r);ctx.lineTo(x+r,y+h);
+  ctx.arcTo(x,y+h,x,y+h-r,r);ctx.lineTo(x,y+r);ctx.arcTo(x,y,x+r,y,r);ctx.closePath();
+}
+
+// ── Decisión ──
+const DEC={
+  idle:    {txt:'STANDBY',    col:'#304060',rs:'● STANDBY',    rc:'#304060'},
+  left:    {txt:'IZQ GANA ◀',col:'#00ffe0',rs:'◀ GIRANDO IZQ',rc:'#00ffe0'},
+  right:   {txt:'DER GANA ▶',col:'#00ff96',rs:'▶ GIRANDO DER',rc:'#00ff96'},
+  forward: {txt:'EMPATE ▲',  col:'#ffc800',rs:'▲ AVANZANDO',  rc:'#ffc800'},
+};
+
+function actualizarDecision(){
+  const haySenal=filtPL>0.05||filtPR>0.05;
+  if(!haySenal){
+    robotState='idle';
+  }else if(wtaL<0.05&&wtaR<0.05){
+    robotState=(acumL>0.2&&acumR>0.2)?'forward':'idle';
+  }else if(wtaL>=wtaR){
+    robotState='left';
+  }else{
+    robotState='right';
+  }
+  const d=DEC[robotState];
+  const dtxt=document.getElementById('decisionText');
+  dtxt.textContent=d.txt; dtxt.style.color=d.col;
+  dtxt.style.textShadow=robotState!=='idle'?`0 0 12px ${d.col}88`:'none';
+  document.getElementById('dbarL').style.width=(acumL*100)+'%';
+  document.getElementById('dbarR').style.width=(acumR*100)+'%';
+  const delta=Math.abs(acumL-acumR);
+  document.getElementById('dbarD').style.width=(delta*100)+'%';
+  document.getElementById('dvalL').textContent=acumL.toFixed(2);
+  document.getElementById('dvalR').textContent=acumR.toFixed(2);
+  document.getElementById('dvalD').textContent=delta.toFixed(2);
+  const rs=document.getElementById('robotState');
+  rs.textContent=d.rs; rs.style.color=d.rc;
+  if(robotState==='left')   {robotAngle-=2.2;wheelRot+=3;}
+  else if(robotState==='right')  {robotAngle+=2.2;wheelRot+=3;}
+  else if(robotState==='forward'){wheelRot+=4;}
+}
+
+// ── Carrito real ──
+let lastCmd='';
+async function enviarCarrito(cmd){
+  if(cmd===lastCmd) return;
+  lastCmd=cmd;
+  const t0=Date.now();
+  try{
+    await fetch('/'+cmd,{cache:'no-store',signal:AbortSignal.timeout(3000)});
+    document.getElementById('pingBadge').textContent='PING '+(Date.now()-t0)+' ms';
+  }catch(e){
+    document.getElementById('pingBadge').textContent='PING ERR';
+    lastCmd='';
+  }
+}
+
+// ── Flow bar ──
+let flowStep=0;
+function updateFlow(on){
+  document.querySelectorAll('.flow-item').forEach((el,i)=>el.classList.toggle('active',on&&i<=flowStep));
+  if(on) flowStep=(flowStep+1)%7; else flowStep=0;
+}
+
+// ── Tick 20 FPS (50ms) ──
+setInterval(()=>{
+  
+  // 1. Obtener datos RAW desde el ARRAY si está activo
+  let sL = 0, sR = 0;
+  if(activeL){
+    sL = emgDataL[idxL];
+    idxL = (idxL + 1) % N_SAMPLES;
+  }
+  if(activeR){
+    sR = emgDataR[idxR];
+    idxR = (idxR + 1) % N_SAMPLES;
+  }
+
+  // 2. Rectificación (ABS) y ganancia (P90)
+  const rL = Math.abs(sL) * GAIN_EMG;
+  const rR = Math.abs(sR) * GAIN_EMG;
+
+  // 3. ENVELOPE FOLLOWER (Reemplaza el simple Low-Pass)
+  // Attack rápido, Release lento para mantener los picos
+  if(rL > filtPL) {
+    filtPL = ALPHA_ATTACK * rL + (1 - ALPHA_ATTACK) * filtPL;
+  } else {
+    filtPL = ALPHA_RELEASE * rL + (1 - ALPHA_RELEASE) * filtPL;
+  }
+  
+  if(rR > filtPR) {
+    filtPR = ALPHA_ATTACK * rR + (1 - ALPHA_ATTACK) * filtPR;
+  } else {
+    filtPR = ALPHA_RELEASE * rR + (1 - ALPHA_RELEASE) * filtPR;
+  }
+
+  // Asegurar límites [0, 1]
+  filtPL = Math.min(1.0, filtPL);
+  filtPR = Math.min(1.0, filtPR);
+
+  document.getElementById('valL').textContent=filtPL.toFixed(2);
+  document.getElementById('valR').textContent=filtPR.toFixed(2);
+  document.getElementById('barL').style.width=(filtPL*100)+'%';
+  document.getElementById('barR').style.width=(filtPR*100)+'%';
+
+  // Animaciones Músculos (Scale)
+  document.getElementById('bicepL').style.transform = `scaleX(${1 + filtPL*0.4}) scaleY(${1 + filtPL*0.3})`;
+  document.getElementById('bicepR').style.transform = `scaleX(${1 + filtPR*0.4}) scaleY(${1 + filtPR*0.3})`;
+  
+  rawLB.push(sL);rawLB.shift(); rawRB.push(sR);rawRB.shift();
+  rectLB.push(rL);rectLB.shift(); rectRB.push(rR);rectRB.shift();
+  filtLB.push(filtPL);filtLB.shift(); filtRB.push(filtPR);filtRB.shift();
+
+  // Red y Decisión
+  forwardRed(filtPL,filtPR);
+  drawSig(cvRaw, rawLB, rawRB, 'rgba(0,255,224,0.8)','rgba(0,255,150,0.8)');
+  drawSig(cvRect,rectLB,rectRB,'rgba(0,255,224,0.8)','rgba(0,255,150,0.8)');
+  drawSig(cvFilt,filtLB,filtRB,'rgba(0,255,224,0.8)','rgba(0,255,150,0.8)');
+  drawScanner();
+  drawNN();
+  actualizarDecision();
+  drawRobot();
+  updateFlow(activeL || activeR);
+
+  const cmd=robotState==='forward'?'adelante':robotState==='left'?'izquierda':robotState==='right'?'derecha':'stop';
+  enviarCarrito(cmd);
+},50);
+</script></body></html>
